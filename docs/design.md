@@ -14,7 +14,9 @@ One thread generally produces one file. A new comment can repack a large thread.
 
 `embedding: structure` selects at most 960 UTF-8 bytes of authored structure per part. The first part opens with the title and a portion of the post. The remaining budget goes to up to four reply passages. Quote lines and URLs are stripped from this representation only.
 
-Each round scores words that are still missing. Words present in many replies contribute less, long replies receive length normalization, and an already represented branch gets a discount. A known original author gets a modest boost. Time and ID break ties. This can still miss a short correction or a phrase deep in a long comment. Use `reddit_mentions` on the full text for identifiers and `reddit_context` to check the branch.
+Long replies compete in passages of up to 235 UTF-8 bytes. A late correction can win even when the opening is boilerplate. Only one passage per reply can be selected.
+
+Each round scores words that are still missing. Words present in many passages contribute less, long passages receive length normalization, and an already represented branch gets a discount. A known original author gets a modest boost. Time and ID break ties between replies. Within one reply the later passage wins a tie. A correction can still lose to other passages or straddle a cut. Use `reddit_mentions` on the full text for identifiers and `reddit_context` to check the branch.
 
 ## Measuring the trade-off
 
@@ -23,6 +25,11 @@ node scripts/benchmark.ts
 ```
 
 The benchmark hides an answer-bearing phrase in each of eight synthetic discussions. It compares title-only text, the first 960 bytes, selected passages and raw size. It includes repeated boilerplate, quotation, low scores and several languages. CI requires all eight phrases in the selection, an improvement over the prefix baseline and less than a third of the raw bytes. This is a regression test of what reaches the embedder. It cannot measure semantic ranking or real customer savings.
+
+Run the [ranking test](../tests/integration/retrieval.test.mjs) with `node --test tests/integration/retrieval.test.mjs`. CI runs it on the packaged connector. It uses fourteen invented discussions with overlapping terms. Half the answers follow a long introduction. It checks two things independently.
+
+- For each question, the real `reddit_discussions` macro must rank the correct reply first and return its exact passage, local URI and Reddit permalink. A query with no matching terms must return no rows.
+- To isolate what survives selection, a fixed word-overlap scorer ranks three versions of the same threads. It compares full text, selected passages and a prefix limited to the selected byte count for that thread. A tie gets its worst position and a missing result earns zero. Recall at five and ten counts how often the one relevant thread makes the cut. Mean reciprocal rank (MRR) rewards placing it near the top. These measures describe lexical evidence in the excerpts. Semantic search and billed credits require a separate host run.
 
 Sum `structure_bytes` in `reddit_budget` to measure the selection across the current import. Compare it with `passage_bytes` for full text, which includes a newline between each available post title and body.
 

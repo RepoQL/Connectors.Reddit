@@ -20,7 +20,7 @@ Every six hours, revisit the last two days before the previous successful scan a
 | `reddit_comments` | One reply per `root, thread_id, comment_id` with parent_id, body, author, posted, score, is_op, unavailable, url and uri |
 | `reddit_evidence` | Available posts and comments as passages, with subreddit, identifiers, author, posted, url and uri |
 | `reddit_mentions(needle)` | Case-insensitive literal matches across passages |
-| `reddit_discussions(question)` | Best matching passage per thread with title, matched_terms and relevance |
+| `reddit_discussions(question)` | Best matching passage per thread with title, matched_terms, relevance and one-based result_rank across matching threads |
 | `reddit_context(target_id)` | Comment ancestors up to 64 levels, target and direct replies with signed depth |
 | `reddit_followups(post_id)` | All known replies by the original author in that thread |
 | `reddit_budget` | Number of parts and measured UTF-8 bytes of published structure and searchable passages for each thread |

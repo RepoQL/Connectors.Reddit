@@ -111,3 +111,24 @@ test('inclusive source boundaries leave the local interval half-open', () => {
   advance(s, Array.from({ length: LIMIT }, (_, i) => ({ posted: s.end - i })));
   assert.equal(s.before, s.end - LIMIT + 1);
 });
+
+test('a late correction can win, but one author cannot fill the selection with one reply', () => {
+  const long = {
+    ...replies[0], body: 'Still working on this. '.repeat(36) +
+      'The replacement thermistor was rated for 47 kΩ. That fixed it.',
+  };
+  const other = { ...replies[1], body: 'A separate issue was corrosion on the plug.' };
+  const selected = structure(post, [long, other], true);
+  assert.match(selected, /thermistor/);
+  assert.match(selected, /corrosion/);
+  assert.equal(selected.split('\n').length, 4); // Title, post, one passage per reply.
+  assert.equal(selected, structure(post, [other, long], true));
+});
+
+test('passage boundaries make progress on unbroken text and preserve astral characters', () => {
+  const row = { ...replies[0], body: '𠮷'.repeat(2000) + ' 🌱 ultima modificación' };
+  const selected = structure(post, [row], true);
+  assert(selected.isWellFormed());
+  assert.match(selected, /ultima modificación/);
+  assert(Buffer.byteLength(selected) <= BUDGET);
+});

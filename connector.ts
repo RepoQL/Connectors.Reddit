@@ -136,6 +136,25 @@ function sameAuthor(post: Post, row: Reply): boolean {
   return !!post.author && post.author.toLowerCase() === row.author?.toLowerCase();
 }
 
+// A correction can be at the end of a long reply. Compete for space in short
+// passages, cutting at a sentence or word boundary when one is close enough.
+function passages(body: string): string[] {
+  let text = prose(body);
+  const result: string[] = [];
+  while (text) {
+    let part = clip(text, 235);
+    if (part.length < text.length) {
+      const sentence = Math.max(part.lastIndexOf('. '), part.lastIndexOf('? '), part.lastIndexOf('! '));
+      const space = part.lastIndexOf(' ');
+      if (sentence >= part.length / 2) part = part.slice(0, sentence + 1);
+      else if (text[part.length] !== ' ' && space >= part.length / 2) part = part.slice(0, space);
+    }
+    result.push(part);
+    text = text.slice(part.length).trimStart();
+  }
+  return result;
+}
+
 function structure(post: Post, replies: Reply[], first: boolean): string {
   const lead = clip(prose(post.title), 240);
   const opening = first ? clip(prose(post.body), replies.length ? 250 : 600) : '';
@@ -154,18 +173,22 @@ function structure(post: Post, replies: Reply[], first: boolean): string {
   }
 
   const frequency = new Map<string, number>();
-  const candidates = replies.map(row => {
-    const text = clip(prose(row.body), 235);
-    const words = terms(text);
-    for (const w of words) frequency.set(w, 1 + (frequency.get(w) ?? 0));
-    return { text, words, op: sameAuthor(post, row), branch: branch(row), id: row.id, posted: row.posted };
+  const candidates = replies.flatMap(row => {
+    const meta = { op: sameAuthor(post, row), branch: branch(row), id: row.id, posted: row.posted };
+    return passages(row.body).map(text => {
+      const words = terms(text);
+      for (const w of words) frequency.set(w, 1 + (frequency.get(w) ?? 0));
+      return { text, words, ...meta };
+    });
   });
-  const used = new Set<string>();
+  const selectedIds = new Set<string>();
+  const selectedBranches = new Set<string>();
   let remaining = BUDGET - (utf8Size(chosen.join('\n')) - 2);
   for (let i = 0; i < 4 && remaining >= 48; i++) {
     let best: typeof candidates[number] | undefined;
     let highest = 0;
     for (const c of candidates) {
+      if (selectedIds.has(c.id)) continue;
       let novel = 0, weight = 0;
       for (const w of c.words) {
         if (seen.has(w)) continue;
@@ -174,9 +197,10 @@ function structure(post: Post, replies: Reply[], first: boolean): string {
       }
       if (!novel || novel < c.words.size * 0.28) continue;
       const score = Math.min(4, weight / Math.sqrt(c.words.size)) *
-        (c.op ? 1.65 : 1) * (used.has(c.branch) ? 0.65 : 1);
+        (c.op ? 1.65 : 1) * (selectedBranches.has(c.branch) ? 0.65 : 1);
+      // Prefer the closing passage when two from the same reply tie.
       if (score > highest || (score === highest && best &&
-        (c.posted > best.posted || (c.posted === best.posted && c.id < best.id)))) {
+        (c.posted > best.posted || (c.posted === best.posted && c.id <= best.id)))) {
         highest = score;
         best = c;
       }
@@ -185,7 +209,8 @@ function structure(post: Post, replies: Reply[], first: boolean): string {
     const excerpt = clip(best.text, remaining - 1);
     chosen.push(excerpt);
     remaining -= 1 + utf8Size(excerpt) - 2;
-    used.add(best.branch);
+    selectedIds.add(best.id);
+    selectedBranches.add(best.branch);
     for (const word of best.words) seen.add(word);
   }
   return clip(chosen.join('\n'), BUDGET) || 'Unavailable discussion';

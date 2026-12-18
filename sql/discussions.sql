@@ -15,9 +15,12 @@ passages AS (
   SELECT uri, list_sort(list(word)) AS matched_terms,
          sum(1.0 / sqrt(frequency)) / (1 + ln(1 + max(chars) / 400.0) * 0.2) AS relevance
   FROM weights GROUP BY uri
+),
+best AS (
+  SELECT e.*, t.title, p.matched_terms, p.relevance
+  FROM passages p JOIN reddit_evidence e USING (uri)
+  JOIN reddit_threads t ON t.root = e.root AND t.thread_id = e.thread_id
+  QUALIFY row_number() OVER (PARTITION BY e.root, e.thread_id ORDER BY p.relevance DESC, e.posted DESC, e.uri) = 1
 )
-SELECT e.*, t.title, p.matched_terms, p.relevance
-FROM passages p JOIN reddit_evidence e USING (uri)
-JOIN reddit_threads t ON t.root = e.root AND t.thread_id = e.thread_id
-QUALIFY row_number() OVER (PARTITION BY e.root, e.thread_id ORDER BY p.relevance DESC, e.posted DESC, e.uri) = 1
-ORDER BY p.relevance DESC, e.posted DESC, e.uri
+SELECT *, row_number() OVER (ORDER BY relevance DESC, posted DESC, uri) AS result_rank
+FROM best ORDER BY result_rank
