@@ -79,3 +79,20 @@ test('a score update changes the visible evidence metadata without changing the 
   assert.equal(after.document.properties.score, before.document.properties.score + 150);
   assert.equal(after.nodes[0].properties.score, before.nodes[0].properties.score + 150);
 });
+
+test('a short or removed first reply leaves room for the evidence in the post', t => {
+  const suite = structuredClone(source);
+  const g = suite.generations[0];
+  const body = 'The leaves wilted every evening. '.repeat(10) + 'The capillary obstruction was under the tray.';
+  const posts = ['p1', 'p2', 'p3'].map((id, i) => ({ ...post, id, selftext: body, num_comments: i ? 1 : 0 }));
+  const replies = ['Thanks!', '[removed]'].map((body, i) => ({
+    ...commentPage.json.data[0], id: 'c' + i, parent_id: 't3_p' + (i + 2), link_id: 't3_p' + (i + 2), body,
+  }));
+  g.interactions = [{ ...postPage, json: { data: posts } }, ...pages(replies)];
+  g.expect = { views: { "reddit_mentions('capillary obstruction')": { rows: 3 } } };
+  const read = run(t, suite);
+  const original = read(0).document.structure;
+  assert(original.includes(body));
+  assert.equal(read(0, 'p2').document.structure, original + '\nThanks!');
+  assert.equal(read(0, 'p3').document.structure, original);
+});

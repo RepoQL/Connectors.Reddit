@@ -8,7 +8,7 @@ description: "reddit://subreddit, DAYS, API requests, refresh and expiration, SQ
 
 Import one community by name, such as `reddit://gardening`. The connector lowercases the name. Paths, combined subreddits and query parameters are refused. A spelling with no results can also be an unknown subreddit.
 
-`DAYS` defaults to 30. Each pass freezes a UTC interval of that many 24-hour days, including the start and excluding the end. Only posts started in that interval qualify. The comments listing can include replies to older posts. Those replies are discarded. The connector does not download linked pages, images or attachments.
+`DAYS` defaults to 30. Set it before the first import with, for example, `rql connector setting set reddit DAYS=7`. It affects every subreddit using this installation. Each pass freezes a UTC interval of that many 24-hour days, including the start and excluding the end. Only posts started in that interval qualify. The comments listing can include replies to older posts. Those replies are discarded. The connector does not download linked pages, images or attachments.
 
 Every six hours, revisit the last two days before the previous successful scan and read forward to the new end. Every seven days, or after a window expansion, read the entire window. Weekly scans can pick up older edits. The archive can omit items, return stale scores or lack a deletion marker. A missing row alone leaves previously retained material in place until expiry. Explicit `[deleted]` and `[removed]` bodies become unavailable, lose their author and text, and cannot be revived by stale pages during retention. A deleted account alone hides the author, while the visible body can still be searched.
 

@@ -12,7 +12,7 @@ One thread generally produces one file. A new comment can repack a large thread.
 
 ## What goes to embedding
 
-`embedding: structure` selects at most 960 UTF-8 bytes of authored structure per part. The first part opens with the title and a portion of the post. The remaining budget goes to up to four reply passages. Quote lines and URLs are stripped from this representation only.
+`embedding: structure` selects at most 960 UTF-8 bytes of authored structure per part. Each part starts with up to 240 bytes of title. The first part reserves up to 250 bytes for the opening before selecting up to four reply passages. If at least 48 bytes remain, the same threshold used for another passage, extend the opening to at most 600 bytes without displacing selected replies. This keeps nearly full excerpts stable. A short acknowledgement or removed reply no longer cuts a 400-byte post short. The reservation includes separators and conservatively counts JSON escapes. The final limit applies to the UTF-8 text. Quote lines and URLs are stripped from this representation only.
 
 Long replies compete in passages of up to 235 UTF-8 bytes. A late correction can win even when the opening is boilerplate. Only one passage per reply can be selected.
 
@@ -36,6 +36,14 @@ Sum `structure_bytes` in `reddit_budget` to measure the selection across the cur
 For 10,000 single-part discussions, the hard ceiling is 9.6 MB of **authored structure** for one cold pass. Count extra parts and subsequent changes separately. UTF-8 bytes do not determine token consumption. For a deployment, measure fresh embedding tokens on a representative sample, then multiply by the host's applicable rate per million tokens. The connector requests zero inference calls.
 
 Before adding a paid enrichment step, compare the same held-out questions on identical imports. Record the rank of the first correct citation, recall at five, failures on exact identifiers, fresh tokens, total credits and refresh cost. Include unanswerable questions and late corrections. Require a reproducible gain in useful citations per credit before enabling any model feature by default.
+
+## Check a hosted pass
+
+Use a dedicated installation. Record the package digest, exact root, `DAYS`, UTC bounds and cache state for each pass. Check `rql import list` for failures and `rql host status "reddit://gardening/**"` for search readiness. The host records OpenTelemetry automatically. Use `watch.connector_open` during a stall and the queries in `help:///connectors/telemetry.md` for completed calls and their operations. Filter by root and the parent call's start time.
+
+Measure the first import and an unchanged refresh separately. Repeat `rql import reddit://gardening` to request another pass. Verify which IDs and bodies actually changed before calling a refresh unchanged. For a single edit, use a controlled source or replay. Never post to a community for a benchmark.
+
+On both builds, use the same questions and source snapshot. With `rql explore drainage --uri-glob "reddit://gardening/**" --question "What stopped water pooling under the tray?"` as the command pattern, record the rank of the first passage that actually answers the question. Follow each citation. Report opening evidence, reply evidence and unanswerable cases separately.
 
 ## SQL ranking
 

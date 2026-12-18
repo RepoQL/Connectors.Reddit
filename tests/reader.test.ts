@@ -132,3 +132,28 @@ test('passage boundaries make progress on unbroken text and preserve astral char
   assert.match(selected, /ultima modificación/);
   assert(Buffer.byteLength(selected) <= BUDGET);
 });
+
+test('a longer opening uses only the bytes left by selected replies', () => {
+  const lead = { ...post, body: '🌱'.repeat(300) };
+  const answers = ['thermistor', 'drainage', 'reservoir'].map((word, i) => ({
+    ...replies[i], body: word + ' 水'.repeat(45),
+  }));
+  const selected = structure(lead, answers, true);
+  assert(selected.isWellFormed());
+  assert(Buffer.byteLength(selected) <= BUDGET);
+  for (const { body } of answers) assert(selected.includes(body));
+  assert(Buffer.byteLength(selected.split('\n')[1]) > 250);
+  assert(BUDGET - Buffer.byteLength(selected) < 8);
+  assert(!structure(lead, answers, false).includes('🌱'));
+});
+
+test('a nearly full selection keeps the same opening and all reply passages', () => {
+  const lead = { ...post, body: 'a'.repeat(500) };
+  const answers = ['alpha', 'beta', 'gamma'].map((word, i) => ({
+    ...replies[i], body: word + ' 水'.repeat(53),
+  }));
+  const selected = structure(lead, answers, true);
+  assert.equal(selected.split('\n')[1], 'a'.repeat(250));
+  for (const { body } of answers) assert(selected.includes(body));
+  assert(BUDGET - Buffer.byteLength(selected) < 48);
+});

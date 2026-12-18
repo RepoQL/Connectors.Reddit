@@ -40,6 +40,39 @@ SELECT posted, body, url FROM reddit_followups('p1') ORDER BY posted;
 
 A later reply may contradict the earlier one. Check the text before describing an outcome.
 
+## Did the author confirm a fix?
+
+Read `reddit_followups` first. If the outcome is ambiguous, use `decide` to flag likely first-hand reports. Replace the example ID and root with a thread you found. Only run this if those replies may be sent to the host's inference service. Requests can cost credits.
+
+```sql
+WITH candidates AS (
+  SELECT thread_id, comment_id, posted, body, uri, url
+  FROM reddit_followups('p1')
+  WHERE root = 'reddit://seedlab/' AND NOT unavailable AND length(trim(body)) > 0
+  ORDER BY posted DESC, comment_id
+  LIMIT 5
+)
+SELECT comment_id, body, uri, url,
+       decide(body, 'Does the author explicitly report that an action solved their own problem?',
+              yes := 'They tried it and report success.',
+              no := 'Advice, plans, thanks alone, uncertainty, failure or a retraction.',
+              max_requests := 5) AS p_fixed
+FROM candidates
+ORDER BY posted DESC, comment_id;
+```
+
+The input is limited to the latest five visible follow-ups. Only their text goes to the model. Keep the rows in time order, including low scores. “I tried it and it worked” can be followed by “It broke again.” Check the branch with `reddit_context(comment_id)` and cite the exact replies. Missing follow-ups leave the outcome unknown.
+
+In `execute`, the same decision can be batched over an array of up to five reply bodies. Match the probabilities to the original rows by position.
+
+```js
+repoql.decide(bodies, 'Does the author explicitly report that an action solved their own problem?', {
+  yes: 'They tried it and report success.',
+  no: 'Advice, plans, thanks alone, uncertainty, failure or a retraction.',
+  maxRequests: 5
+})
+```
+
 ## How much of the discussion can I see?
 
 ```sql
