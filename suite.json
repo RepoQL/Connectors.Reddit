@@ -1,0 +1,254 @@
+{
+  "import": "reddit://seedlab",
+  "generations": [
+    {
+      "name": "Two missing authors do not make an OP reply",
+      "clock": "2026-05-01T00:00:00.000Z",
+      "pass": "full",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1775001599&before=1777593600",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777573600,
+                "score": 1,
+                "author": "[deleted]",
+                "id": "p1",
+                "title": "Why are the seedlings wilting?",
+                "selftext": "Water is pooling under the tray.",
+                "num_comments": 5
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1775001599&before=1777593600",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777578600,
+                "score": 92,
+                "author": "[deleted]",
+                "id": "a1",
+                "parent_id": "t3_p1",
+                "body": "The literal _% pattern.",
+                "link_id": "t3_p1"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "views": {
+          "reddit_followups('p1')": {
+            "rows": 0
+          },
+          "reddit_mentions('_%')": {
+            "rows": 1
+          },
+          "reddit_mentions('')": {
+            "rows": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "No writes on a repeated page",
+      "clock": "2026-05-01T06:00:00.000Z",
+      "pass": "incremental",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1777420799&before=1777615200",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777573600,
+                "score": 1,
+                "author": "[deleted]",
+                "id": "p1",
+                "title": "Why are the seedlings wilting?",
+                "selftext": "Water is pooling under the tray.",
+                "num_comments": 5
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1777420799&before=1777615200",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777578600,
+                "score": 92,
+                "author": "[deleted]",
+                "id": "a1",
+                "parent_id": "t3_p1",
+                "body": "The literal _% pattern.",
+                "link_id": "t3_p1"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "written": 0,
+        "changed": 0,
+        "removed": 0
+      }
+    },
+    {
+      "name": "Late reply and explicit removal",
+      "clock": "2026-05-01T12:00:00.000Z",
+      "pass": "incremental",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1777442399&before=1777636800",
+          "status": 200,
+          "json": {
+            "data": []
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1777442399&before=1777636800",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777579600,
+                "score": -2,
+                "author": "ash",
+                "id": "a2",
+                "parent_id": "t3_p1",
+                "body": "Check for a blocked capillary wick.",
+                "link_id": "t3_p1"
+              },
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777578600,
+                "score": 92,
+                "author": "sun",
+                "id": "a1",
+                "parent_id": "t3_p1",
+                "body": "[removed]",
+                "link_id": "t3_p1"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "views": {
+          "reddit_mentions('_%')": {
+            "rows": 0
+          },
+          "reddit_comments": {
+            "rows": 2,
+            "contains": [
+              {
+                "comment_id": "a1",
+                "body": "",
+                "unavailable": true
+              }
+            ]
+          },
+          "reddit_coverage": {
+            "rows": 1,
+            "contains": [
+              {
+                "observed": 2,
+                "hidden": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Missing listings do not prove removal",
+      "clock": "2026-05-08T00:00:00.000Z",
+      "pass": "full",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1775606399&before=1778198400",
+          "status": 200,
+          "json": {
+            "data": []
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1775606399&before=1778198400",
+          "status": 200,
+          "json": {
+            "data": []
+          }
+        }
+      ],
+      "expect": {
+        "views": {
+          "reddit_threads": {
+            "rows": 1
+          },
+          "reddit_comments": {
+            "rows": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "Expire the thread with all of its replies",
+      "clock": "2026-06-02T00:00:00.000Z",
+      "pass": "full",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1777766399&before=1780358400",
+          "status": 200,
+          "json": {
+            "data": []
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1777766399&before=1780358400",
+          "status": 200,
+          "json": {
+            "data": []
+          }
+        }
+      ],
+      "expect": {
+        "views": {
+          "reddit_threads": {
+            "rows": 0
+          },
+          "reddit_comments": {
+            "rows": 0
+          }
+        },
+        "paths": {
+          "threads/p1/0.rqlobject": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ]
+}

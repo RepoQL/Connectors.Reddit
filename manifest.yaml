@@ -1,0 +1,27 @@
+package:
+  id: RepoQL.Connectors.Reddit
+  version: 1.0.0-preview.1
+  authors: RepoQL
+scheme: reddit
+title: Reddit discussions
+summary: Search recent threads in one subreddit via Arctic Shift. Find exact passages, follow reply chains and see what the original poster said later. Only selected excerpts are used for semantic search.
+calls: [parse, fetch, analyze, render]
+recordsVersion: 3
+maxValueBytes: 131072
+uri:
+  example: reddit://gardening
+fetchIntervalSeconds: 21600
+fullFetchIntervalSeconds: 604800
+workspaceMiB: 4096
+embedding: structure
+network:
+  hosts:
+    - url: https://arctic-shift.photon-reddit.com/api/posts/search
+      note: Read posts in the chosen subreddit and time window.
+    - url: https://arctic-shift.photon-reddit.com/api/comments/search
+      note: Read replies in the same window, including replies to older threads that will be discarded locally.
+  requestsPerMinute: 30
+settings:
+  - name: DAYS
+    note: Keep threads started in the last 1 to 365 days. Reducing this retires older discussions on the next successful pass.
+    default: "30"

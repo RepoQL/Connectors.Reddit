@@ -1,0 +1,78 @@
+// Exercise the same bytes that will ship. Every request must match the test kit's offline tape.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+
+const source = JSON.parse(readFileSync('example/suite.json', 'utf8'));
+const [postPage, commentPage] = source.generations[0].interactions;
+const post = postPage.json.data[0];
+const end = Date.parse(source.generations[0].clock) / 1000;
+
+function run(t, suite) {
+  const dir = mkdtempSync(join(tmpdir(), 'reddit-fixtures-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'suite.json');
+  writeFileSync(path, JSON.stringify(suite));
+  execFileSync(process.env.RQL || 'rql', ['connector', 'test',
+    resolve(process.env.REDDIT_MODULE || 'connector.ts'), '--fixtures', path, '--workspace-out', dir + '/out'],
+    { stdio: 'inherit' });
+  return part => JSON.parse(readFileSync(join(dir, 'out/workspace/threads/p1/' + part + '.rqlobject'), 'utf8'));
+}
+
+// Build each descending page independently. A timestamp tied at the seam must be read twice.
+function pages(rows) {
+  let before = end;
+  const result = [];
+  for (;;) {
+    const data = rows.filter(r => r.created_utc < before).slice(0, 100);
+    result.push({ ...commentPage, url: commentPage.url.replace(/before=\d+$/, 'before=' + before), json: { data } });
+    if (data.length < 100) return result;
+    const next = data.at(-1).created_utc + 1;
+    assert(next < before);
+    before = next;
+  }
+}
+
+test('pagination, a split discussion, a cross-part parent and exact text outside the embedding', t => {
+  const count = 263;
+  const rows = Array.from({ length: count }, (_, i) => ({
+    ...commentPage.json.data[0], id: 'c' + String(i).padStart(3, '0'),
+    created_utc: end - 5000 + Math.floor(i / 2),
+    body: i === 256 ? 'A long report. '.repeat(90) + 'inscription Ω-49%_ on the base' : 'Another reply ' + i,
+    parent_id: i === 256 ? 't1_c255' : 't3_p1',
+  })).reverse();
+  const suite = structuredClone(source);
+  const g = suite.generations[0];
+  g.name = 'Citation survives a part boundary';
+  g.interactions = [{ ...postPage, json: { data: [{ ...post, num_comments: count }] } }, ...pages(rows)];
+  g.expect = { views: {
+    reddit_threads: { rows: 1 },
+    reddit_comments: { rows: count },
+    reddit_coverage: { contains: [{ observed: count, count_comparison: 'equal' }] },
+    "reddit_context('c256')": { rows: 2, contains: [{ depth: -1, comment_id: 'c255' }] },
+    "reddit_mentions('Ω-49%_')": { rows: 1, contains: [{ uri: 'reddit://seedlab/threads/p1/1.rqlobject#symbol=c256' }] },
+  } };
+  const part = run(t, suite);
+  const first = part(0), second = part(1);
+  assert.equal(first.nodes.length, 256);
+  assert.equal(second.nodes.length, count - 256);
+  assert(!second.document.structure.includes('Ω-49'));
+  for (const obj of [first, second]) assert(Buffer.byteLength(obj.document.structure) <= 960);
+});
+
+test('the byte limit can force a split before the reply count limit', t => {
+  const suite = structuredClone(source);
+  const g = suite.generations[0];
+  const rows = Array.from({ length: 40 }, (_, i) => ({ ...commentPage.json.data[0],
+    id: 'c' + (100 + i), body: '水'.repeat(3500), parent_id: 't3_p1', created_utc: end - 1000 - i }));
+  g.name = 'Keep every code point';
+  g.interactions = [postPage, ...pages(rows)];
+  g.expect = { views: { reddit_comments: { rows: 40 } } };
+  const part = run(t, suite);
+  const nodes = [...part(0).nodes, ...part(1).nodes];
+  assert.equal(nodes.length, 40);
+  assert(nodes.every(n => n.properties.body === rows[0].body));
+});

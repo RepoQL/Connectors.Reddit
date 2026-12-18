@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { loadConnector } from './load.mjs';
+
+const { default: Reddit, advance, readPage, startScan, structure, clip, urlFor, BUDGET, LIMIT } =
+  await loadConnector('connector.ts', ['advance', 'readPage', 'startScan', 'structure', 'clip', 'urlFor', 'BUDGET', 'LIMIT']);
+const { generations: [example] } = JSON.parse(readFileSync('example/suite.json', 'utf8'));
+const window = () => startScan(example.clock, 30);
+const [posts, replies] = example.interactions.map(({ json, url }: any, i: number) => {
+  const kind = i ? 'comments' : 'posts';
+  assert.equal(urlFor('seedlab', kind, window()), url);
+  return readPage(json.data, kind, 'seedlab', window());
+});
+const post = posts[0];
+
+test('one subreddit, one canonical root and no path, join, query or fragment', () => {
+  const uri = { authority: 'SeedLab', path: [], query: [] };
+  assert.equal(Reddit.parse(uri).root, 'reddit://seedlab/');
+  for (const authority of ['a+b', '', 'user@example.org', 'a%2Fb', 'a?b', '..', 'a#b', 'a'.repeat(33)])
+    assert.throws(() => Reddit.parse({ ...uri, authority }));
+  assert.throws(() => Reddit.parse({ ...uri, path: ['comments'] }));
+  assert.throws(() => Reddit.parse({ ...uri, query: [['x','y']] }));
+});
+
+test('incremental scans overlap and widening reopens the old interval', () => {
+  for (const n of [0, NaN, -1, 366, 1.5]) assert.throws(() => startScan(example.clock, n));
+  const w = window();
+  assert.equal(startScan(example.clock, 30, w).after, w.end - 172801);
+  assert.equal(startScan(example.clock, 31, w).after, w.start - 86401);
+  assert.equal(startScan(example.clock, 1, w).after, w.end - 86401);
+  assert.throws(() => startScan(example.clock, 1, { ...w, end: w.end + 10 }));
+});
+
+test('a full page repeats its final second and a saturated second fails closed', () => {
+  const s = window();
+  advance(s, Array.from({length: LIMIT}, (_, i) => ({posted: s.end - i - 1})));
+  assert.equal(s.before, s.end - LIMIT + 1);
+  assert.throws(() => advance(s, Array(LIMIT).fill({ posted: s.before - 1 })), /second/);
+  advance(s, []);
+  assert.equal(s.before, s.end);
+  assert.equal(s.phase, 'comments');
+});
+
+test('malformed, cross-subreddit and incorrectly ordered pages are never a successful end', () => {
+  const s = window(), a = example.interactions[1].json.data[0];
+  const read = (p: unknown) => readPage(p, 'comments', 'seedlab', s);
+  for (const patch of [{ id: '../a' }, { subreddit: 'other' }, { link_id: 'p1' }, { parent_id: 't3_p2' },
+    { created_utc: s.end }, { created_utc: s.after }, { body: {} }]) assert.throws(() => read([{ ...a, ...patch }]));
+  assert.throws(() => read({ error: 'busy' }));
+  assert.throws(() => read([{...a, created_utc: a.created_utc - 1}, a]));
+});
+
+test('temporary errors resume the same cursor, bounded retries never seal a failed pass', () => {
+  const reader = Object.assign(new Reddit(), {
+    import: { target: { subreddit: 'seedlab' } }, signal: { aborted: false },
+    http: { request() { return { status: 503 }; } },
+  });
+  const s = window();
+  let cursor = JSON.stringify(s);
+  for (const wait of [15, 30, 60, 120]) {
+    const result = reader.fetch(cursor);
+    assert.equal(result.wait, wait);
+    cursor = result.cursor;
+    assert.equal(JSON.parse(cursor).before, s.before);
+  }
+  assert.throws(() => reader.fetch(cursor), /503/);
+});
+
+test('votes, names, capture times and reply order cannot rewrite the search passage', () => {
+  const text = structure(post, replies, true);
+  const renamed = (r: any) => ({ ...r, author: 'user_' + r.author, score: -r.score, posted: r.posted + 10 });
+  assert.equal(structure(renamed(post), replies.map(renamed).reverse(), true), text);
+  assert.match(text, /shipping film/);
+  assert(!text.includes(post.author));
+});
+
+test('quoted and near-duplicate replies do not crowd out other branches', () => {
+  const raw = ['> the old answer was incorrect\nClean the capillary wick first',
+    'Clean the capillary wick first please', 'Check the temperature overnight'];
+  const result = structure(post, raw.map((body, i) => ({ ...replies[i], body })), true);
+  assert.equal(result.split('capillary wick').length, 2);
+  assert(!result.includes('incorrect'));
+  assert(result.includes('temperature'));
+});
+
+test('UTF-8 budget survives adversarial long tokens, quotes and astral characters', () => {
+  assert.equal(clip('🌱水', 6), '🌱');
+  for (const unit of ['🌱', 'e\u0301', '"\\', '水', 'a', '\r\n']) {
+    const text = unit.repeat(4000);
+    const excerpt = structure({ ...post, title: text, body: text }, replies, true);
+    assert(Buffer.byteLength(excerpt) <= BUDGET);
+    assert(excerpt.isWellFormed());
+  }
+});
