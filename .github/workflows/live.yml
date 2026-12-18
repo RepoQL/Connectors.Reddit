@@ -1,0 +1,24 @@
+name: Bookbinding live smoke test
+on:
+  push:
+    branches: [test/bookbinding-live]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/runtime.ts
+      - run: gh run download 50230174007 --name reddit-2c8768b13f69d1d0354d2bcee58e9f901219a4b5 --dir dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/live.ts
