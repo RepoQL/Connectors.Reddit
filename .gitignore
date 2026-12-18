@@ -1,0 +1,6 @@
+.DS_Store
+.repoql/
+*.nupkg
+dist/
+node_modules/
+repoql-connector.d.ts
