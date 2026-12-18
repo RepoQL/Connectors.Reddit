@@ -23,16 +23,34 @@ console.log(run('connector','install',file,'--allow-host','arctic-shift.photon-r
 console.log('Installed');
 console.time('first import');
 const first = run('import',uri);
-console.timeEnd('first import');
+
 console.log(first.slice(0,350));
-await sleep(18000);
+let stable = 0, last = '';
+for (let i = 0; i < 50; i++) {
+  await sleep(8500);
+  const status = run('import','list');
+  if (i % 3 === 0) console.log(status.slice(-1100));
+  const n = run('query','SELECT count(*) AS posts FROM reddit_threads').split('\n').at(-1)!;
+  const replies = run('query','SELECT count(*) AS replies FROM reddit_comments').split('\n').at(-1)!;
+  const pair = n + '/' + replies;
+  if (pair !== last) console.log('indexed',pair);
+  stable = pair === last && Number(n) > 0 && Number(replies) > 0 ? stable + 1 : 0;
+  last = pair;
+  if (stable >= 2) break;
+}
+console.timeEnd('first import');
+console.log(run('import','list').slice(-1200));
+assert(stable >= 2, 'No stable nonempty index');
 counts();
 for (const word of ['glue','spine','paper']) {
   console.log(word,run('query',"SELECT count(*) AS literal_hits FROM reddit_mentions('"+word+"')"));
   console.log(word,run('query',"SELECT count(*) AS ranked_threads FROM reddit_discussions('"+word+"')"));
   const lines = run('explore',word,'--uri-glob',uri+'/**','--jsonl');
   console.log(word, 'explore rows', lines.trim().split('\n').filter(Boolean).length);
+  assert(lines.length > 0);
 }
 console.log(run('query',"SELECT count(*) AS nonempty FROM reddit_threads"));
 console.log(run('import',uri).slice(0,350));
+await sleep(45000);
+console.log(run('import','list').slice(-1200));
 counts();
