@@ -45,23 +45,28 @@ One import reads one subreddit from [Arctic Shift](https://github.com/ArthurHeit
 - The connector requests GET access to two archive search endpoints. Requests reveal the subreddit and time range to the archive. No login, local folder, Reddit API key or connector inference grant is required.
 - Available titles, bodies, author names, timestamps, scores and reply links are retained. They can contain sensitive information. Selected text goes through your host's embedding service and may incur credits. The connector never asks a model to classify or summarize a thread.
 - Check whether you may access, retain and process this material. The [MIT license](LICENSE) covers the software only. A copy in an archive may be outdated or missing edits and deletions. If your application requires prompt deletion or exhaustive coverage, use a source that can provide it.
-- Use a separate host if you already have a different connector for `reddit://`. There is no in-place migration.
+- Check `rql import schemes` first. An installation serves every workspace under the same user configuration. If another connector owns `reddit://`, leave it in place and use a separate machine or isolated user account for this preview. A new workspace alone still shares the installation. There is no in-place migration.
 
 ## Install a local build
 
-This preview can be built from a reviewed checkout. The verification workflow also produces a tested package for each change. No published version is required.
+This preview can be built from a reviewed checkout. The verification workflow also produces a tested package for each change. Review the requested grants before accepting. This example starts with seven days. Omit the setting command for the 30-day default.
 
 ```sh
 rql connector pack connector.ts --out dist
 rql connector install dist/RepoQL.Connectors.Reddit.1.0.0-preview.1.nupkg
+rql connector setting set reddit DAYS=7
 rql import reddit://gardening
+rql import list
+rql host status "reddit://gardening/**"
 ```
 
-Review the grants before accepting. Use `rql import list` to confirm the root. Set `DAYS` to an integer from 1 to 365 to change the window. Decreasing it expires older threads on the next successful pass. Remove the import with `rql import remove reddit://gardening`.
+`DAYS` applies to **all imports of this connector** and accepts integers from 1 to 365. Lowering it expires older threads on each import's next successful pass. Check that the import has settled and indexing has finished before judging search. Remove just this import with `rql import remove reddit://gardening`.
 
 ## How search works
 
 Every retained reply has a source link and a local symbol. Literal and ranked SQL search use the full available text. Semantic search uses a compact selection from the opening and different branches. Use `reddit_budget` to inspect the actual excerpt sizes by thread. Selection can miss details, so check exact terms and read the underlying conversation before quoting a result.
+
+For questions like “Did the original poster confirm a fix?”, [judge just the follow-ups](help/asking.md#did-the-author-confirm-a-fix) at query time. This optional step uses model requests. Import and ordinary SQL still work without it.
 
 - [Query reference and limits](help/reference.md)
 - [Design, budgets and benchmark](docs/design.md)

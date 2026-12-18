@@ -113,6 +113,7 @@ function advance(s: Scan, page: Entry[]): void {
 // The entire embedding input is extractive. A change in votes cannot reorder the passages.
 // Bound UTF-8 bytes as well as passage length, including for languages without spaces.
 const BUDGET = 960;
+const MIN_PASSAGE = 48;
 function clip(text: string, bytes: number): string {
   let out = '';
   for (const ch of text) {
@@ -157,7 +158,8 @@ function passages(body: string): string[] {
 
 function structure(post: Post, replies: Reply[], first: boolean): string {
   const lead = clip(prose(post.title), 240);
-  const opening = first ? clip(prose(post.body), replies.length ? 250 : 600) : '';
+  const body = first ? prose(post.body) : '';
+  const opening = clip(body, replies.length ? 250 : 600);
   const chosen = [lead, opening && opening !== lead ? opening : ''].filter(Boolean);
   const seen = terms(chosen.join(' '));
   const parents = new Map(replies.map(r => ['t1_' + r.id, r.parent]));
@@ -184,7 +186,7 @@ function structure(post: Post, replies: Reply[], first: boolean): string {
   const selectedIds = new Set<string>();
   const selectedBranches = new Set<string>();
   let remaining = BUDGET - (utf8Size(chosen.join('\n')) - 2);
-  for (let i = 0; i < 4 && remaining >= 48; i++) {
+  for (let i = 0; i < 4 && remaining >= MIN_PASSAGE; i++) {
     let best: typeof candidates[number] | undefined;
     let highest = 0;
     for (const c of candidates) {
@@ -212,6 +214,16 @@ function structure(post: Post, replies: Reply[], first: boolean): string {
     selectedIds.add(best.id);
     selectedBranches.add(best.branch);
     for (const word of best.words) seen.add(word);
+  }
+  // Spend spare capacity on the opening only after selecting the replies.
+  // Keep the original excerpts intact, including their order and byte limits.
+  if (body.length > opening.length && remaining >= MIN_PASSAGE) {
+    const index = lead ? 1 : 0;
+    const hasOpening = opening !== lead;
+    // Replacing a line recovers its reservation. Inserting one costs a newline.
+    const room = hasOpening ? remaining + utf8Size(opening) - 2 : remaining - 1;
+    const expanded = clip(body, Math.min(600, room));
+    if (expanded.length > opening.length) chosen.splice(index, hasOpening ? 1 : 0, expanded);
   }
   return clip(chosen.join('\n'), BUDGET) || 'Unavailable discussion';
 }
