@@ -1,0 +1,50 @@
+---
+description: "Find a literal phrase, search a topic, read a reply in context and compare the archive's comment count with the replies present."
+---
+
+# Finding evidence in a discussion
+
+## Which posts mention a part number?
+
+```sql
+SELECT subreddit, thread_id, comment_id, passage, url
+FROM reddit_mentions('6202-2RS')
+ORDER BY posted DESC LIMIT 10;
+```
+
+The input is a literal substring. Percent signs and underscores work without escaping. A null comment ID means the match is in the post.
+
+## Which threads discuss the same problem?
+
+```sql
+SELECT title, matched_terms, passage, thread_id, comment_id, uri
+FROM reddit_discussions('seedling tray drainage') LIMIT 5;
+```
+
+For paraphrases try RepoQL semantic search over the import's `threads/**` files. The excerpts are a way to locate a discussion. Read the passage or the original comment before relying on it.
+
+## What was the author answering?
+
+```sql
+SELECT depth, posted, author, is_op, body, url
+FROM reddit_context('a3') ORDER BY depth, posted;
+```
+
+This returns comments. Read the post via `reddit_threads` for the opening question. Missing ancestors can shorten the chain. A sibling's advice belongs to a different branch.
+
+## Did the original poster come back?
+
+```sql
+SELECT posted, body, url FROM reddit_followups('p1') ORDER BY posted;
+```
+
+A later reply may contradict the earlier one. Check the text before describing an outcome.
+
+## How much of the discussion can I see?
+
+```sql
+SELECT subreddit, thread_id, reported, observed, hidden, count_comparison
+FROM reddit_coverage WHERE thread_id = 'p1';
+```
+
+Counts reflect different capture times. A gap is worth mentioning. Matching counts cannot establish that every reply was captured.
