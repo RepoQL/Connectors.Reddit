@@ -23,6 +23,7 @@ Every six hours, revisit the last two days before the previous successful scan a
 | `reddit_discussions(question)` | Best matching passage per thread with title, matched_terms and relevance |
 | `reddit_context(target_id)` | Comment ancestors up to 64 levels, target and direct replies with signed depth |
 | `reddit_followups(post_id)` | All known replies by the original author in that thread |
+| `reddit_budget` | Number of parts and measured UTF-8 bytes of published structure and searchable passages for each thread |
 | `reddit_coverage` | Captured and observed counts, hidden replies, known follow-ups, latest reply and count comparison |
 
 Pass bare IDs such as `a3` to the macros. `parent_id` preserves the prefix `t1_` for a comment or `t3_` for a post. Join on `root` as well as the ID across imports. `posted` is a UTC instant. Missing authors and unknown counts are null. `is_op` requires two visible names that match ignoring case.

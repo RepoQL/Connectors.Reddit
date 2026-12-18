@@ -50,6 +50,7 @@ test('pagination, a split discussion, a cross-part parent and exact text outside
   g.interactions = [{ ...postPage, json: { data: [{ ...post, num_comments: count }] } }, ...pages(rows)];
   g.expect = { views: {
     reddit_threads: { rows: 1 },
+    reddit_budget: { rows: 1, contains: [{ thread_id: 'p1', parts: 2 }] },
     reddit_comments: { rows: count },
     reddit_coverage: { contains: [{ observed: count, count_comparison: 'equal' }] },
     "reddit_context('c256')": { rows: 2, contains: [{ depth: -1, comment_id: 'c255' }] },
@@ -75,4 +76,22 @@ test('the byte limit can force a split before the reply count limit', t => {
   const nodes = [...part(0).nodes, ...part(1).nodes];
   assert.equal(nodes.length, 40);
   assert(nodes.every(n => n.properties.body === rows[0].body));
+});
+
+test('a score update changes the visible evidence metadata without changing the embedding text', t => {
+  const before = run(t, source)(0);
+  const suite = structuredClone(source);
+  const update = structuredClone(suite.generations[0]);
+  update.name = 'Archive refresh after votes change';
+  update.pass = 'incremental';
+  update.clock = new Date((end + 21600) * 1000).toISOString();
+  for (const page of update.interactions) {
+    page.url = page.url.replace(/after=\d+&before=\d+$/, 'after=' + (end - 172801) + '&before=' + (end + 21600));
+    for (const row of page.json.data) row.score += 150;
+  }
+  suite.generations.push(update);
+  const after = run(t, suite)(0);
+  assert.equal(after.document.structure, before.document.structure);
+  assert.equal(after.document.properties.score, before.document.properties.score + 150);
+  assert.equal(after.nodes[0].properties.score, before.nodes[0].properties.score + 150);
 });

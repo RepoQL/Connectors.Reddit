@@ -16,7 +16,7 @@ node --test tests/integration/*.test.mjs
 
 The fast tests load the same TypeScript module with a minimal host stub. The other tests run in the real offline connector pipeline. Add a regression to the smallest suitable layer. Keep the [query reference](help/reference.md), [example](example/suite.json) and [design](docs/design.md) in sync.
 
-Commit the connector, docs and SQL before running `node scripts/package.ts`. It checks the Git origin, source commit, package inventory and embedded documentation, then runs all fixtures against the packed module and records the verified digest. The integration tests generate large synthetic conversations at runtime.
+Commit the connector, docs and SQL before running `node scripts/package.ts`. It checks the Git origin, source commit, package inventory and embedded documentation, then runs all fixtures against the packed module. It builds a temporary local feed, resolves the artifact through the NuGet index and checks its SHA-256 digest before accepting the package. The integration tests generate large synthetic conversations at runtime.
 
 ## Release process
 

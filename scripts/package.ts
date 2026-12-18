@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { verifyFeed } from './verify-feed.ts';
 import { cli, output, repository, root, run, sha256 } from './tools.ts';
 
 export function singlePackage(dir: string) {
@@ -49,7 +50,7 @@ export function testPackage(file: string) {
     { stdio: 'inherit', env: { ...process.env, REDDIT_MODULE: file } });
 }
 
-function build() {
+async function build() {
   const commit = output('git', 'rev-parse', 'HEAD');
   const repo = repository();
   assert(!output('git', 'status', '--porcelain', '--untracked-files=all', '--', 'connector.ts', 'manifest.yaml',
@@ -63,6 +64,16 @@ function build() {
     const digest = sha256(readFileSync(file));
     testPackage(file);
     assert.equal(sha256(readFileSync(file)), digest, 'Package changed during verification');
+    // Rehearse publication on disk even when the public feed has no releases yet.
+    const feed = join(work, 'feed');
+    const base = 'https://example.org/preview';
+    const manifest = readFileSync('manifest.yaml', 'utf8');
+    const id = manifest.match(/^  id: ([\w.-]+)$/m)?.[1];
+    const version = manifest.match(/^  version: ([\w.-]+)$/m)?.[1];
+    assert(id && version && basename(file) === id + '.' + version + '.nupkg');
+    run(cli, 'connector', 'publish', file, '--feed', feed, '--url', base);
+    await verifyFeed(base, id, [{ name: basename(file), version, tag: 'v' + version, digest }],
+      async url => readFileSync(join(feed, url.slice(base.length))));
     copyFileSync(file, join('dist', basename(file)));
     writeFileSync('dist/SHA256SUMS', `${digest}  ${basename(file)}\n`);
     console.log('Verified', basename(file), digest);
@@ -72,5 +83,5 @@ function build() {
 if (import.meta.main) {
   process.chdir(root);
   if (process.argv[2]) testPackage(resolve(process.argv[2]));
-  else build();
+  else await build();
 }

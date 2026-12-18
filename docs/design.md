@@ -24,6 +24,8 @@ node scripts/benchmark.ts
 
 The benchmark hides an answer-bearing phrase in each of eight synthetic discussions. It compares title-only text, the first 960 bytes, selected passages and raw size. It includes repeated boilerplate, quotation, low scores and several languages. CI requires all eight phrases in the selection, an improvement over the prefix baseline and less than a third of the raw bytes. This is a regression test of what reaches the embedder. It cannot measure semantic ranking or real customer savings.
 
+Sum `structure_bytes` in `reddit_budget` to measure the selection across the current import. Compare it with `passage_bytes` for full text, which includes a newline between each available post title and body.
+
 For 10,000 single-part discussions, the hard ceiling is 9.6 MB of **authored structure** for one cold pass. Count extra parts and subsequent changes separately. UTF-8 bytes do not determine token consumption. For a deployment, measure fresh embedding tokens on a representative sample, then multiply by the host's applicable rate per million tokens. The connector requests zero inference calls.
 
 Before adding a paid enrichment step, compare the same held-out questions on identical imports. Record the rank of the first correct citation, recall at five, failures on exact identifiers, fresh tokens, total credits and refresh cost. Include unanswerable questions and late corrections. Require a reproducible gain in useful citations per credit before enabling any model feature by default.

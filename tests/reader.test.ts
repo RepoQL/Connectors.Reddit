@@ -46,9 +46,10 @@ test('malformed, cross-subreddit and incorrectly ordered pages are never a succe
   const s = window(), a = example.interactions[1].json.data[0];
   const read = (p: unknown) => readPage(p, 'comments', 'seedlab', s);
   for (const patch of [{ id: '../a' }, { subreddit: 'other' }, { link_id: 'p1' }, { parent_id: 't3_p2' },
-    { created_utc: s.end }, { created_utc: s.after }, { body: {} }]) assert.throws(() => read([{ ...a, ...patch }]));
+    { created_utc: s.end + 1 }, { created_utc: s.after - 1 }, { body: {} }]) assert.throws(() => read([{ ...a, ...patch }]));
   assert.throws(() => read({ error: 'busy' }));
-  assert.throws(() => read([{...a, created_utc: a.created_utc - 1}, a]));
+  assert.throws(() => read([a, a]), /Duplicate/);
+  assert.throws(() => read([{...a, id: 'other', created_utc: a.created_utc - 1}, a]), /order/);
 });
 
 test('temporary errors resume the same cursor, bounded retries never seal a failed pass', () => {
@@ -92,4 +93,21 @@ test('UTF-8 budget survives adversarial long tokens, quotes and astral character
     assert(Buffer.byteLength(excerpt) <= BUDGET);
     assert(excerpt.isWellFormed());
   }
+});
+
+test('inclusive source boundaries leave the local interval half-open', () => {
+  const s = window(), a = example.interactions[1].json.data[0];
+  const rows = [{ ...a, id: 'future', created_utc: s.end }, a, { ...a, id: 'expired', created_utc: s.after }];
+  const saved: any[] = [];
+  const reader = Object.assign(new Reddit(), {
+    import: { target: { subreddit: 'seedlab' } }, signal: { aborted: false },
+    http: { request() { return { status: 200, body: { data: rows } }; } },
+    save(page: any[]) { saved.push(...page); },
+    expire() { return true; },
+    db: { put() {} },
+  });
+  reader.fetch(JSON.stringify({ ...s, phase: 'comments' }));
+  assert.deepEqual(saved.map(r => r.id), [a.id]);
+  advance(s, Array.from({ length: LIMIT }, (_, i) => ({ posted: s.end - i })));
+  assert.equal(s.before, s.end - LIMIT + 1);
 });

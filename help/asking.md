@@ -48,3 +48,12 @@ FROM reddit_coverage WHERE thread_id = 'p1';
 ```
 
 Counts reflect different capture times. A gap is worth mentioning. Matching counts cannot establish that every reply was captured.
+
+## Which threads contribute the most embedding input?
+
+```sql
+SELECT root, thread_id, parts, structure_bytes, passage_bytes
+FROM reddit_budget ORDER BY structure_bytes DESC LIMIT 10;
+```
+
+This counts UTF-8 bytes across currently published parts. A score-only update can change the file without changing the excerpt. For actual costs, check fresh embedding tokens and credits on your host.

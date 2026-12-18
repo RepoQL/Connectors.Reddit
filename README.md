@@ -61,7 +61,7 @@ Review the grants before accepting. Use `rql import list` to confirm the root. S
 
 ## How search works
 
-Every retained reply has a source link and a local symbol. Literal and ranked SQL search use the full available text. Semantic search uses a compact selection from the opening and different branches. It can miss details, so check exact terms and read the underlying conversation before quoting a result.
+Every retained reply has a source link and a local symbol. Literal and ranked SQL search use the full available text. Semantic search uses a compact selection from the opening and different branches. Use `reddit_budget` to inspect the actual excerpt sizes by thread. Selection can miss details, so check exact terms and read the underlying conversation before quoting a result.
 
 - [Query reference and limits](help/reference.md)
 - [Design, budgets and benchmark](docs/design.md)

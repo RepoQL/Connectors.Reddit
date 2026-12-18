@@ -55,7 +55,7 @@ function numberOrNull(raw: unknown): number | null {
 }
 
 function unavailable(text: string): boolean {
-  return /^\[(deleted|removed|removed by reddit)\]$/i.test(text.trim());
+  return /^\[\s*(deleted|removed|removed by reddit)\s*\]$/i.test(text.trim());
 }
 
 function entry(row: Source, kind: Kind, sub: string): Entry {
@@ -73,10 +73,13 @@ function entry(row: Source, kind: Kind, sub: string): Entry {
 
 function readPage(data: unknown, kind: Kind, sub: string, s: Scan): (Post | Reply)[] {
   if (!Array.isArray(data) || data.length > LIMIT) throw Error('Expected an archive page.');
+  const ids = new Set<string>();
   let previous = s.before;
   return data.map((row: Source) => {
     const item = entry(row, kind, sub);
-    if (item.posted > previous || item.posted >= s.before || item.posted <= s.after)
+    if (ids.has(item.id)) throw Error('Duplicate archive ID in one page.');
+    ids.add(item.id);
+    if (item.posted > previous || item.posted < s.after)
       throw Error('Page is out of order or outside the requested interval.');
     previous = item.posted;
     if (kind === 'posts') {
@@ -100,8 +103,9 @@ function advance(s: Scan, page: Entry[]): void {
     s.before = s.end;
     return;
   }
-  // 'before' is exclusive. Re-read the final second to avoid skipping ties.
-  const next = page[page.length - 1].posted + 1;
+  // Re-read the final second to avoid skipping ties. If the upper bound itself
+  // was returned, the provider is using an inclusive boundary.
+  const next = page[page.length - 1].posted + (page[0].posted === s.before ? 0 : 1);
   if (next >= s.before) throw Error('A full page shares a second. Cannot safely advance the archive cursor.');
   s.before = next;
 }
@@ -237,6 +241,7 @@ export default class Reddit extends Connector {
       this.db.put('thread' in row ? 'responses' : 'topics', key, row, { time: instant(row.posted) });
       changed.add(thread);
     }
+    if (!changed.size) return;
     const revisions = this.db.getMany<number>('revisions', [...changed]);
     for (const id of changed) this.db.put('revisions', id, (revisions[id] ?? 0) + 1);
   }
@@ -276,7 +281,8 @@ export default class Reddit extends Connector {
         }
         if (response.status !== 200) throw Error('Archive request failed (' + response.status + ').');
         const page = readPage((response.body as { data?: unknown })?.data, scan.phase, this.subreddit, scan);
-        this.save(page);
+        // The local interval stays half-open even if the server includes a boundary.
+        this.save(page.filter(row => row.posted > scan.after && row.posted < scan.end));
         advance(scan, page);
       } catch (error) {
         if (error instanceof RateLimited) return { cursor: JSON.stringify(scan), wait: error.retryAfterSeconds };
