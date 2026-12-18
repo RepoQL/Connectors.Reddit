@@ -1,0 +1,167 @@
+{
+  "import": "reddit://seedlab",
+  "generations": [
+    {
+      "name": "A buried correction beats the most popular reply",
+      "clock": "2026-05-01T00:00:00.000Z",
+      "pass": "full",
+      "interactions": [
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,title,selftext,num_comments&limit=100&sort=desc&after=1775001599&before=1777593600",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777573600,
+                "score": 1,
+                "author": "fern",
+                "id": "p1",
+                "title": "Why are the seedlings wilting?",
+                "selftext": "Water is pooling under the tray.",
+                "num_comments": 5
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://arctic-shift.photon-reddit.com/api/comments/search?subreddit=seedlab&fields=id,subreddit,created_utc,author,score,link_id,parent_id,body&limit=100&sort=desc&after=1775001599&before=1777593600",
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777581600,
+                "score": 2,
+                "author": "elm",
+                "id": "a4",
+                "parent_id": "t1_a3",
+                "body": "The label on mine said 底膜.",
+                "link_id": "t3_p1"
+              },
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777580600,
+                "score": 1,
+                "author": "fern",
+                "id": "a3",
+                "parent_id": "t1_a2",
+                "body": "The wick was fine. Removing the clear shipping film fixed the drainage.",
+                "link_id": "t3_p1"
+              },
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777579600,
+                "score": -2,
+                "author": "ash",
+                "id": "a2",
+                "parent_id": "t3_p1",
+                "body": "Check for a blocked capillary wick.",
+                "link_id": "t3_p1"
+              },
+              {
+                "subreddit": "seedlab",
+                "created_utc": 1777578600,
+                "score": 92,
+                "author": "sun",
+                "id": "a1",
+                "parent_id": "t3_p1",
+                "body": "Give them more water.",
+                "link_id": "t3_p1"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "views": {
+          "reddit_threads": {
+            "rows": 1,
+            "contains": [
+              {
+                "thread_id": "p1",
+                "title": "Why are the seedlings wilting?"
+              }
+            ]
+          },
+          "reddit_comments": {
+            "rows": 4
+          },
+          "reddit_discussions('shipping film drainage')": {
+            "rows": 1,
+            "contains": [
+              {
+                "comment_id": "a3",
+                "uri": "reddit://seedlab/threads/p1/0.rqlobject#symbol=a3"
+              }
+            ]
+          },
+          "reddit_mentions('底膜')": {
+            "rows": 1,
+            "contains": [
+              {
+                "comment_id": "a4"
+              }
+            ]
+          },
+          "reddit_context('a3')": {
+            "rows": 3,
+            "contains": [
+              {
+                "depth": -1,
+                "comment_id": "a2"
+              },
+              {
+                "depth": 0,
+                "comment_id": "a3"
+              },
+              {
+                "depth": 1,
+                "comment_id": "a4"
+              }
+            ]
+          },
+          "reddit_followups('p1')": {
+            "rows": 1,
+            "contains": [
+              {
+                "comment_id": "a3",
+                "is_op": true
+              }
+            ]
+          },
+          "reddit_coverage": {
+            "rows": 1,
+            "contains": [
+              {
+                "observed": 4,
+                "reported": 5,
+                "count_comparison": "fewer"
+              }
+            ]
+          },
+          "reddit_budget": {
+            "rows": 1,
+            "contains": [
+              {
+                "thread_id": "p1",
+                "parts": 1,
+                "structure_bytes": 224,
+                "passage_bytes": 220
+              }
+            ]
+          }
+        },
+        "paths": {
+          "threads/p1/0.rqlobject": {
+            "contains": [
+              "capillary wick"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
