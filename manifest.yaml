@@ -1,6 +1,6 @@
 package:
   id: RepoQL.Connectors.Reddit
-  version: 1.0.0-preview.1
+  version: 1.0.0
   authors: RepoQL
 scheme: reddit
 title: Reddit discussions
