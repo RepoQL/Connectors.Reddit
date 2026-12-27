@@ -24,6 +24,6 @@ The [workflow](.github/workflows/verify.yml) uses the action lock, a pinned Node
 
 A maintainer chooses when to release. Enable immutable releases and GitHub Pages via Actions. Merge the reviewed version change to main, then push a matching `v<version>` tag from main. The privileged job verifies ancestry, tag and checksum using the release tooling from main. It attests and publishes the already tested artifact. It never executes connector code.
 
-The feed job verifies every release's immutable flag, digest, checksum and attestation before building the NuGet v3 feed. The first release has the same requirements as every later one. An empty history produces no site. After deployment the anonymous smoke test downloads every version and checks its bytes.
+The feed job verifies every release's immutable flag, digest, checksum and attestation before building the NuGet v3 feed. The first release has the same requirements as every later one. An empty history produces no site. The tag's run then starts a second run on main, which deploys the feed. In that run the anonymous smoke test downloads every version and checks its bytes. If it failed or never started, run the workflow manually on main to rebuild the feed from the existing releases.
 
 The build and feed scripts follow [Connectors.Recall](https://github.com/RepoQL/Connectors.Recall) under the [MIT license](LICENSE).
